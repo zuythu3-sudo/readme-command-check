@@ -61,3 +61,33 @@ test("clean repo passes, docs/*.md scanned", () => {
   assert.equal(r.findings.length, 1);
   assert.equal(r.findings[0].file, "docs/guide.md");
 });
+
+test("cd into cloned or mkdir'd directory is not reported", () => {
+  const dir = fixture({ "package.json": pkg({ dev: "vite" }), "README.md": "```bash\ngit clone https://github.com/x/myrepo.git\ncd myrepo\nnpm run dev\nmkdir my-portal && cd my-portal\ncd ..\ncd ~\n```\n" });
+  assert.equal(checkRepo(dir).ok, true);
+});
+
+test("built-in manager subcommands are not scripts", () => {
+  const dir = fixture({ "package.json": pkg({}), "pnpm-lock.yaml": "", "README.md": "```bash\npnpm store prune\npnpm dlx cowsay hi\npnpm approve-builds\npnpm fetch\nnpm audit\n```\n" });
+  assert.equal(checkRepo(dir).ok, true);
+});
+
+test("shorthand bin commands are not reported as missing scripts", () => {
+  const dir = fixture({
+    "package.json": JSON.stringify({ name: "loki", bin: { loki: "bin.js" }, scripts: {}, devDependencies: { jest: "1" } }),
+    "README.md": "```bash\nyarn loki init\nyarn jest\npnpm some-user-tool verify\n```\n",
+  });
+  assert.equal(checkRepo(dir).ok, true);
+});
+
+test("multi-manager block does not conflict, single wrong manager still does", () => {
+  const multi = fixture({ "package.json": pkg({ dev: "vite" }), "pnpm-lock.yaml": "", "README.md": "```bash\nnpm install\npnpm install\nyarn install\n```\n" });
+  assert.equal(checkRepo(multi).ok, true);
+  const single = fixture({ "package.json": pkg({ dev: "vite" }), "pnpm-lock.yaml": "", "README.md": "```bash\nnpm run dev\n```\n" });
+  assert.ok(checkRepo(single).findings.some((f) => f.kind === "manager-conflict"));
+});
+
+test("real stale commands still reported", () => {
+  const dir = fixture({ "package.json": pkg({ build: "tsc" }), "README.md": "```bash\nnpm run db:create-migration\nnpm run start\n```\n" });
+  assert.equal(checkRepo(dir).findings.length, 2);
+});
