@@ -1,0 +1,11 @@
+name: readme-command-check
+description: Fail CI when README/docs reference npm/pnpm/yarn scripts that no longer exist, cd into missing directories, or use the wrong package manager
+inputs:
+  path:
+    description: Repository root to check
+    default: "."
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: node "${{ github.action_path }}/bin/readme-command-check.mjs" "${{ inputs.path }}"
