@@ -91,3 +91,23 @@ test("real stale commands still reported", () => {
   const dir = fixture({ "package.json": pkg({ build: "tsc" }), "README.md": "```bash\nnpm run db:create-migration\nnpm run start\n```\n" });
   assert.equal(checkRepo(dir).findings.length, 2);
 });
+
+test("docs in subdir resolve against nearest package.json", () => {
+  const dir = fixture({
+    "package.json": pkg({ build: "tsc" }),
+    "docs/package.json": pkg({ start: "docusaurus start" }),
+    "docs/README.md": "```bash\nnpm run start\n```\n",
+    "docs/guide.md": "```bash\nnpm run build\n```\n",
+  });
+  const r = checkRepo(dir);
+  // start found in docs/package.json; build found in root ancestor -> both ok
+  assert.equal(r.ok, true);
+});
+
+test("doc in subdir without own package walks up to root", () => {
+  const dir = fixture({
+    "package.json": pkg({ dev: "vite" }),
+    "docs/guide.md": "```bash\nnpm run dev\n```\n",
+  });
+  assert.equal(checkRepo(dir).ok, true);
+});
